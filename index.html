@@ -94,6 +94,9 @@ button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:n
 .btn.ghost{background:var(--card);color:var(--green);border:2px solid var(--line)}
 .btn.gold{background:var(--gold);color:#fff}
 .btn:active{transform:scale(.99)}
+a.btn{text-decoration:none;display:block;box-sizing:border-box}
+.mdev{font-size:21px;font-weight:800;color:var(--green);line-height:1.3}
+.mver{font-size:15px;color:var(--muted);margin:3px 0 2px}
 .two{display:flex;gap:10px}
 .two>.btn{margin-top:0}
 
@@ -192,12 +195,14 @@ button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:n
     <button data-tab="hifz" class="on">الحفظ</button>
     <button data-tab="exam">الامتحان</button>
     <button data-tab="dhikr">مسابقة الذكر</button>
+    <button data-tab="mushaf">المصحف</button>
   </nav>
 
   <main>
     <section id="view-hifz"></section>
     <section id="view-exam" class="hidden"></section>
     <section id="view-dhikr" class="hidden"></section>
+    <section id="view-mushaf" class="hidden"></section>
   </main>
 </div>
 
@@ -1055,12 +1060,38 @@ function openPicker(){
 }
 function closePicker(){ $('#picker').classList.add('hidden'); }
 
+/* ---------- تاب المصحف: روابط تحميل برنامج المصحف ---------- */
+const MUSHAF = [
+  {dev:'أندرويد', ver:'نسخة الشمرلي', url:'https://play.google.com/store/apps/details?id=apps.wursha.mosshfshmrly', btn:'افتح في جوجل بلاي'},
+  {dev:'أندرويد', ver:'نسخة المدينة', url:'https://play.google.com/store/apps/details?id=apps.wursha.quran_madina', btn:'افتح في جوجل بلاي'},
+  {dev:'آيفون وآيباد', ver:'نسخة المدينة', url:'https://apps.apple.com/us/app/quran-holder-madina-mushaf/id1436371392', btn:'افتح في آب ستور'},
+  {dev:'ويندوز', ver:'نسخة المدينة', url:'https://apps.microsoft.com/detail/9nnxrt01058z?hl=en-US&gl=EG', btn:'افتح في مايكروسوفت ستور'},
+  {dev:'ماك', ver:'نسخة المدينة', url:'https://data.wursha.com/dl/madina-v40.0.0/QuranHolder-madina-40.0.0-universal.dmg', btn:'حمّل النسخة'}
+];
+function renderMushaf(){
+  const v = $('#view-mushaf');
+  v.innerHTML='';
+  MUSHAF.forEach(function(it){
+    const c = el('div','card');
+    c.append(el('div','mdev', it.dev));
+    c.append(el('div','mver', it.ver));
+    const a = document.createElement('a');
+    a.className = 'btn primary';
+    a.href = it.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = it.btn;
+    c.append(a);
+    v.append(c);
+  });
+}
+
 /* ---------- التنقل ---------- */
 function switchTab(t, push){
   if(push!==false && t!==TAB){ navPush({type:'tab', from:TAB}); }
   TAB=t;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
-  ['hifz','exam','dhikr'].forEach(x=> $('#view-'+x).classList.toggle('hidden', x!==t));
+  ['hifz','exam','dhikr','mushaf'].forEach(x=> $('#view-'+x).classList.toggle('hidden', x!==t));
   renderAll();
 }
 function renderAll(){
@@ -1068,6 +1099,7 @@ function renderAll(){
   if(TAB==='hifz') renderHifz();
   if(TAB==='exam') renderExam();
   if(TAB==='dhikr') renderDhikr();
+  if(TAB==='mushaf') renderMushaf();
 }
 document.querySelectorAll('#tabs button').forEach(b=> b.onclick = ()=> switchTab(b.dataset.tab));
 
