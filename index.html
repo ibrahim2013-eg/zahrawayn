@@ -85,6 +85,18 @@ button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:n
 .state.done{background:var(--green3);color:var(--green2)}
 .state.miss{background:var(--red2);color:var(--red)}
 .state.open{background:var(--gold2);color:#8a6f12}
+.goalbtn{display:block;width:100%;text-align:right;background:none;border:0;padding:0;margin:0;
+  font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.goaledit{margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
+.grow{display:flex;align-items:center;gap:8px;margin-top:10px}
+.glab{min-width:58px;font-size:18px;font-weight:700}
+.gbtn{min-width:58px;font-size:24px;font-weight:800;padding:10px 0;line-height:1}
+.ginput{flex:1;min-width:0;font:inherit;font-size:21px;font-weight:800;text-align:center;
+  padding:11px 8px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--green)}
+.gquick{display:flex;gap:8px;margin-top:8px}
+.gquick .qbtn{flex:1;margin-top:0;font-weight:800;font-size:18px}
+.mrow.done .nm{color:var(--green2)}
+.mrow.done .av{background:var(--green2);color:#fff}
 
 /* ---------- buttons ---------- */
 .btn{display:block;width:100%;text-align:center;font-weight:800;font-size:17px;padding:15px 10px;
@@ -95,8 +107,17 @@ button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:n
 .btn.gold{background:var(--gold);color:#fff}
 .btn:active{transform:scale(.99)}
 a.btn{text-decoration:none;display:block;box-sizing:border-box}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mushafbtn{flex:0 0 auto;background:var(--green);color:#fff;border:0;border-radius:14px;
+  padding:11px 16px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;box-shadow:0 2px 0 rgba(0,0,0,.10)}
+.mushafbtn:active{transform:translateY(1px)}
 .mdev{font-size:21px;font-weight:800;color:var(--green);line-height:1.3}
 .mver{font-size:15px;color:var(--muted);margin:3px 0 2px}
+.mitem{border-top:1px solid var(--line2);padding-top:12px;margin-top:12px}
+.mitem.first{border-top:0;padding-top:0;margin-top:0}
+.mback{display:inline-flex;align-items:center;gap:6px;background:var(--green3);color:var(--green);
+  border:0;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;margin-bottom:10px}
 .two{display:flex;gap:10px}
 .two>.btn{margin-top:0}
 
@@ -186,7 +207,10 @@ a.btn{text-decoration:none;display:block;box-sizing:border-box}
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand">أصحاب الزهراوين</div>
+    <div class="hrow">
+      <div class="brand">أصحاب الزهراوين</div>
+      <button class="mushafbtn" id="mushafBtn">حمل المصحف</button>
+    </div>
     <div class="tag">متابعة حفظ سورة البقرة</div>
     <div class="demo" id="demoTag">نسخة تجريبية — البيانات محفوظة على الجهاز بس</div>
   </header>
@@ -195,7 +219,6 @@ a.btn{text-decoration:none;display:block;box-sizing:border-box}
     <button data-tab="hifz" class="on">الحفظ</button>
     <button data-tab="exam">الامتحان</button>
     <button data-tab="dhikr">مسابقة الذكر</button>
-    <button data-tab="mushaf">المصحف</button>
   </nav>
 
   <main>
@@ -867,9 +890,23 @@ function duaFor(id){
 }
 
 let EXAM=null, examTimer=null;
+function examBank(k){
+  // ١) بنك الأسبوع الحالي، ٢) أسئلة الأرشيف، ٣) قالب الشكل
+  if(typeof BANK!=='undefined' && BANK[k] && BANK[k].length){
+    return BANK[k].map(function(q){ return {q:q.q, opts:q.opts.slice(), a:(typeof q.a==='number'? q.a : 0)}; });
+  }
+  const arEx = (typeof archiveByDate==='function') ? archiveByDate(k) : null;
+  if(arEx && arEx.questions && arEx.questions.length){
+    const L = {'أ':0,'ب':1,'ج':2,'د':3};
+    return arEx.questions.map(function(q){
+      return {q:q.q, opts:(q.options||[]).slice(), a:(L[q.answer]!=null? L[q.answer] : 0)};
+    });
+  }
+  return null;
+}
 function openExam(k){
   const ex = DB.exams[k] || {from:1, to: examFor(parseKey(k)).to, results:{}};
-  const bank = (typeof BANK!=='undefined' && BANK[k]) ? BANK[k] : null;
+  const bank = examBank(k);
   EXAM = {key:k, from:ex.from, to:ex.to, qs: bank ? bank.slice() : demoQuestions(), i:0, answers:[], started:Date.now(),
           real: !!bank, deadline: Date.now() + 15*60000};
   navPush({type:'exam', key:k});
@@ -959,33 +996,96 @@ function finishExam(){
 
 /* ---------- مسابقة الذكر ---------- */
 let DTAB='istighfar';
+let GOAL_EDIT=false;
+
+function dhikrGoals(k, kind){
+  const d = DB.dhikr[k] || {};
+  const g = (d.goals && d.goals[kind]) || {};
+  const conf = DHIKR[kind];
+  return { m: (g.m>0? g.m : conf.morning), e: (g.e>0? g.e : conf.evening) };
+}
+
+function saveDhikrGoal(k, kind, g){
+  DB.dhikr[k] = DB.dhikr[k] || {istighfar:{}, salat:{}};
+  DB.dhikr[k].goals = DB.dhikr[k].goals || {};
+  DB.dhikr[k].goals[kind] = { m: Math.max(1, Math.round(g.m)||1), e: Math.max(1, Math.round(g.e)||1) };
+  saveDB();
+  if(SERVER) serverDhikrGoal(k, kind, DB.dhikr[k].goals[kind]);
+}
+
 function renderDhikr(){
   const v = $('#view-dhikr');
   v.innerHTML='';
-  const today = new Date(), k = key(today);
+  const k = key(new Date());
   if(!DB.dhikr[k]) DB.dhikr[k] = {istighfar:{}, salat:{}};
   const conf = DHIKR[DTAB];
+  const goal = dhikrGoals(k, DTAB);
 
   const tabs = el('div','tabs');
   tabs.style.margin='0 0 12px';
   [['istighfar','الاستغفار'],['salat','الصلاة على النبي']].forEach(([id,t])=>{
     const b = el('button', id===DTAB?'on':'', t);
-    b.onclick = ()=>{ if(id!==DTAB){ navPush({type:'dtab', from:DTAB}); DTAB=id; renderDhikr(); } };
+    b.onclick = ()=>{ if(id!==DTAB){ navPush({type:'dtab', from:DTAB}); DTAB=id; GOAL_EDIT=false; renderDhikr(); } };
     tabs.append(b);
   });
   v.append(tabs);
 
   const me = DB.me ? MEMBER_BY_ID[DB.me] : null;
+
+  /* كارت الهدف — بيتدوس عليه فيتفتح التعديل */
   const c1 = el('div','card');
-  c1.innerHTML = '<span class="chip">هدف النهاردة</span>'+
-    '<div class="big">'+ar(conf.morning)+' الصبح · '+ar(conf.evening)+' بالليل</div>'+
-    '<div class="muted">'+conf.note+'</div>';
+  const gb = el('button','goalbtn',
+    '<span class="chip">هدف النهاردة — دوس هنا تتعدّل</span>'+
+    '<div class="big">'+ar(goal.m)+' الصبح · '+ar(goal.e)+' بالليل</div>'+
+    '<div class="muted">'+conf.note+'</div>');
+  gb.onclick = ()=>{ GOAL_EDIT = !GOAL_EDIT; renderDhikr(); };
+  c1.append(gb);
+
+  if(GOAL_EDIT){
+    const ed = el('div','goaledit');
+    ed.append(el('div','mid','عدّل هدف النهاردة'));
+    const mkRow = (part, label) => {
+      const row = el('div','grow');
+      row.append(el('div','glab', label));
+      const minus = el('button','btn ghost gbtn','−');
+      const inp = el('input','ginput');
+      inp.type='number'; inp.inputMode='numeric'; inp.min='1';
+      inp.value = String(part==='m'? goal.m : goal.e);
+      const plus = el('button','btn ghost gbtn','+');
+      const commit = (val)=>{
+        const g = dhikrGoals(k, DTAB);
+        g[part] = Math.max(1, Math.round(val)||1);
+        saveDhikrGoal(k, DTAB, g);
+        renderDhikr();
+      };
+      minus.onclick = ()=> commit((parseInt(inp.value,10)||1) - 10);
+      plus.onclick  = ()=> commit((parseInt(inp.value,10)||1) + 10);
+      inp.onchange  = ()=> commit(parseInt(inp.value,10)||1);
+      row.append(minus, inp, plus);
+      return row;
+    };
+    ed.append(mkRow('m','الصبح'));
+    ed.append(mkRow('e','بالليل'));
+    ed.append(el('div','muted','أو هدف جاهز للصبح والليل مع بعض:'));
+    const quick = el('div','gquick');
+    [100,300,500,1000].forEach(n=>{
+      const b = el('button','btn ghost qbtn', ar(n));
+      b.onclick = ()=>{ saveDhikrGoal(k, DTAB, {m:n, e:n}); renderDhikr(); };
+      quick.append(b);
+    });
+    ed.append(quick);
+    const okb = el('button','btn primary','تم');
+    okb.style.marginTop='12px';
+    okb.onclick = ()=>{ GOAL_EDIT=false; renderDhikr(); };
+    ed.append(okb);
+    c1.append(ed);
+  }
 
   if(me){
     const rec = DB.dhikr[k][DTAB][me.id] || {m:0,e:0};
     ['m','e'].forEach(part=>{
       const label = part==='m'?'الصبح':'بالليل';
-      const target = part==='m'?conf.morning:conf.evening;
+      const target = part==='m'? goal.m : goal.e;
       const val = Math.min(rec[part]||0, target);
       const done = val>=target;
       const box = el('div');
@@ -1016,16 +1116,20 @@ function renderDhikr(){
   }
   v.append(c1);
 
+  const isDone = (rec)=> (rec.m||0)>=goal.m && (rec.e||0)>=goal.e;
+  const doneCount = MEMBERS.filter(m=> isDone(DB.dhikr[k][DTAB][m.id]||{}) ).length;
+
   const c2 = el('div','card');
-  c2.append(el('div','between','<span class="mid">الأعضاء</span><span class="muted">مين خلّص</span>'));
+  c2.append(el('div','between','<span class="mid">مين خلّص</span><span class="state done">'+ar(doneCount)+' من '+ar(MEMBERS.length)+'</span>'));
   MEMBERS.forEach(m=>{
     const rec = DB.dhikr[k][DTAB][m.id] || {m:0,e:0};
-    const dm = (rec.m||0) >= conf.morning, de = (rec.e||0) >= conf.evening;
-    const row = el('div','mrow');
+    const dm = (rec.m||0) >= goal.m, de = (rec.e||0) >= goal.e;
+    const all = dm && de;
+    const row = el('div','mrow'+(all?' done':''));
     row.innerHTML = '<div class="av">'+m.name.trim()[0]+'</div>'+
-      '<div class="nm">'+m.name+'</div>'+
-      '<span class="state '+(dm?'done':'open')+'">صبح '+(dm?'✓':(rec.m? ar(Math.min(rec.m,conf.morning)) : '—'))+'</span>'+
-      '<span class="state '+(de?'done':'open')+'">ليل '+(de?'✓':(rec.e? ar(Math.min(rec.e,conf.evening)) : '—'))+'</span>';
+      '<div class="nm">'+(all?'✓ ':'')+m.name+'</div>'+
+      '<span class="state '+(dm?'done':'open')+'">صبح '+(dm?'✓':(rec.m? ar(Math.min(rec.m,goal.m)) : '—'))+'</span>'+
+      '<span class="state '+(de?'done':'open')+'">ليل '+(de?'✓':(rec.e? ar(Math.min(rec.e,goal.e)) : '—'))+'</span>';
     c2.append(row);
   });
   v.append(c2);
@@ -1062,26 +1166,41 @@ function closePicker(){ $('#picker').classList.add('hidden'); }
 
 /* ---------- تاب المصحف: روابط تحميل برنامج المصحف ---------- */
 const MUSHAF = [
-  {dev:'أندرويد', ver:'نسخة الشمرلي', url:'https://play.google.com/store/apps/details?id=apps.wursha.mosshfshmrly', btn:'افتح في جوجل بلاي'},
-  {dev:'أندرويد', ver:'نسخة المدينة', url:'https://play.google.com/store/apps/details?id=apps.wursha.quran_madina', btn:'افتح في جوجل بلاي'},
-  {dev:'آيفون وآيباد', ver:'نسخة المدينة', url:'https://apps.apple.com/us/app/quran-holder-madina-mushaf/id1436371392', btn:'افتح في آب ستور'},
-  {dev:'ويندوز', ver:'نسخة المدينة', url:'https://apps.microsoft.com/detail/9nnxrt01058z?hl=en-US&gl=EG', btn:'افتح في مايكروسوفت ستور'},
-  {dev:'ماك', ver:'نسخة المدينة', url:'https://data.wursha.com/dl/madina-v40.0.0/QuranHolder-madina-40.0.0-universal.dmg', btn:'حمّل النسخة'}
+  {dev:'أندرويد', items:[
+    {ver:'نسخة الشمرلي', url:'https://play.google.com/store/apps/details?id=apps.wursha.mosshfshmrly', btn:'افتح في جوجل بلاي'},
+    {ver:'نسخة المدينة', url:'https://play.google.com/store/apps/details?id=apps.wursha.quran_madina', btn:'افتح في جوجل بلاي'}
+  ]},
+  {dev:'آيفون وآيباد', items:[
+    {ver:'نسخة المدينة', url:'https://apps.apple.com/us/app/quran-holder-madina-mushaf/id1436371392', btn:'افتح في آب ستور'}
+  ]},
+  {dev:'ويندوز', items:[
+    {ver:'نسخة المدينة', url:'https://apps.microsoft.com/detail/9nnxrt01058z?hl=en-US&gl=EG', btn:'افتح في مايكروسوفت ستور'}
+  ]},
+  {dev:'ماك', items:[
+    {ver:'نسخة المدينة', url:'https://data.wursha.com/dl/madina-v40.0.0/QuranHolder-madina-40.0.0-universal.dmg', btn:'حمّل النسخة'}
+  ]}
 ];
 function renderMushaf(){
   const v = $('#view-mushaf');
   v.innerHTML='';
-  MUSHAF.forEach(function(it){
+  const back = el('button','mback','→ رجوع');
+  back.onclick = function(){ history.back(); };
+  v.append(back);
+  MUSHAF.forEach(function(g){
     const c = el('div','card');
-    c.append(el('div','mdev', it.dev));
-    c.append(el('div','mver', it.ver));
-    const a = document.createElement('a');
-    a.className = 'btn primary';
-    a.href = it.url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.textContent = it.btn;
-    c.append(a);
+    c.append(el('div','mdev', g.dev));
+    (g.items||[]).forEach(function(it, i){
+      const box = el('div','mitem'+(i===0?' first':''));
+      box.append(el('div','mver', it.ver));
+      const a = document.createElement('a');
+      a.className = 'btn primary';
+      a.href = it.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = it.btn;
+      box.append(a);
+      c.append(box);
+    });
     v.append(c);
   });
 }
@@ -1102,6 +1221,8 @@ function renderAll(){
   if(TAB==='mushaf') renderMushaf();
 }
 document.querySelectorAll('#tabs button').forEach(b=> b.onclick = ()=> switchTab(b.dataset.tab));
+const mb = document.getElementById('mushafBtn');
+if(mb) mb.onclick = ()=> switchTab('mushaf');
 
 
 /* بنك أسئلة امتحان ٢٤ ديسمبر — الآيات ١–١٤١ (١٠ جديدة + ١٠ قديمة) */
@@ -1355,6 +1476,10 @@ function serverMark(k,id,val){
 function serverDhikr(k,kind,id,rec){
   if(RUN){ try{ google.script.run.apiDhikr(k,kind,id,rec); }catch(e){} return; }
   gasPost({action:'dhikr', date:k, kind:kind, member:id, rec:rec});
+}
+function serverDhikrGoal(k,kind,goal){
+  if(RUN){ try{ google.script.run.apiDhikrGoal(k,kind,goal); }catch(e){} return; }
+  gasPost({action:'dhikrGoal', date:k, kind:kind, goal:goal});
 }
 function serverExam(k,to,results){
   if(RUN){ try{ google.script.run.apiExam(k,to,results); }catch(e){} return; }
