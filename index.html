@@ -982,7 +982,7 @@ function renderExam(){
   c1.append(b);
   v.append(c1);
 
-  // لوحة الأسبوع (آخر امتحان فيه نتايج)
+  // لوحة الأسبوع (نتايج آخر امتحان: امتحان البرنامج، وإلا شيت الدرجات)
   const c2 = el('div','card');
   let boardK=null;
   for(let w=0; w<=8; w++){
@@ -991,17 +991,32 @@ function renderExam(){
     if(DB.exams[kk] && Object.keys(DB.exams[kk].results||{}).length){ boardK=kk; break; }
   }
   c2.append(el('div','mid','لوحة الأسبوع'));
-  const res = boardK ? (DB.exams[boardK].results||{}) : {};
-  if(boardK) c2.append(el('div','faint','امتحان '+fmtDate(parseKey(boardK))+' — الآيات ١–'+ar(DB.exams[boardK].to)+' · مرتّب بالدرجة'));
-  const ids = Object.keys(res).sort((a,b)=>res[b]-res[a]);
-  if(!ids.length){
-    c2.append(el('div','muted','لسه محدش امتحن الأسبوع ده.'));
-  } else {
+  const escNm = function(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); };
+  if(boardK){
+    const res = DB.exams[boardK].results||{};
+    c2.append(el('div','faint','امتحان '+fmtDate(parseKey(boardK))+' — الآيات ١–'+ar(DB.exams[boardK].to)+' · مرتّب بالدرجة'));
+    const ids = Object.keys(res).sort((a,b)=>res[b]-res[a]);
     ids.forEach(id=>{
       const row = el('div','mrow');
       row.innerHTML = '<div class="av">'+MEMBER_BY_ID[id].name.trim()[0]+'</div>'+
         '<div class="nm">'+MEMBER_BY_ID[id].name+'<div class="faint">'+duaFor(id)+'</div></div>'+
         '<span class="state done">'+ar(res[id])+' من ٢٠</span>';
+      c2.append(row);
+    });
+  } else if(!WEEK_RES){
+    loadWeekResults();
+    c2.append(el('div','muted','بيتحمّل…'));
+  } else if(!WEEK_RES.rows.length){
+    c2.append(el('div','muted','لسه محدش امتحن الأسبوع ده.'));
+  } else {
+    c2.append(el('div','faint','امتحان '+fmtDate(thisThu)+' — الآيات ١–'+ar(thisExam.to)+' · مرتّب بالدرجة'));
+    WEEK_RES.rows.forEach(function(r){
+      const id = (r.id && MEMBER_BY_ID[r.id]) ? r.id : null;
+      const nm = id ? MEMBER_BY_ID[id].name : String(r.name||'');
+      const row = el('div','mrow');
+      row.innerHTML = '<div class="av">'+escNm(nm).trim()[0]+'</div>'+
+        '<div class="nm">'+escNm(nm)+'<div class="faint">'+duaFor(id||nm)+'</div></div>'+
+        '<span class="state done">'+ar(r.score)+' من '+ar(r.out||20)+'</span>';
       c2.append(row);
     });
   }
@@ -1033,6 +1048,26 @@ function renderExam(){
 }
 
 /* ---------- أرشيف الامتحانات: الأسئلة جوه الملف، والنتايج بتتجاب من الشيت وقت التشغيل ---------- */
+
+/* ---------- نتايج امتحان الأسبوع من شيت الدرجات ---------- */
+let WEEK_RES=null, WEEK_LOADING=false;
+function loadWeekResults(){
+  if(WEEK_RES || WEEK_LOADING) return;
+  WEEK_LOADING = true;
+  const done = function(res){
+    WEEK_RES = (res && res.rows) ? res : {rows:[]};
+    WEEK_LOADING = false;
+    if(TAB==='exam') renderAll();
+  };
+  const fail = function(){ WEEK_RES = {rows:[]}; WEEK_LOADING = false; if(TAB==='exam') renderAll(); };
+  if(RUN){
+    try{ google.script.run.withSuccessHandler(done).withFailureHandler(fail).apiWeekResults(); }catch(e){ fail(); }
+    return;
+  }
+  fetch(GAS_URL+'?week=1&t='+Date.now(), {method:'GET', redirect:'follow', cache:'no-store'})
+    .then(function(r){ return r.json(); }).then(done).catch(fail);
+}
+
 let ARCH_RESULTS = null, ARCH_LOADING = false, ARCH_OPEN = null;
 function archiveByDate(d){ return (ARCHIVE.exams||[]).filter(function(e){ return e.date===d; })[0] || null; }
 function archiveResults(d){
