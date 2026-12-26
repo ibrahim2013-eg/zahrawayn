@@ -93,6 +93,10 @@ button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:n
 .lnum i{font-style:normal;font-size:13.5px;font-weight:700;background:var(--green2);color:#fff;border-radius:999px;padding:3px 9px;margin-inline-start:6px}
 .lsrc{margin-top:6px;font-size:13.5px;line-height:1.55;color:var(--muted)}
 .lvl .bar{margin:7px 0 0}
+.nrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;padding:9px 0;border-bottom:1px dashed var(--line2)}
+.nrow:last-child{border-bottom:0;padding-bottom:2px}
+.ntxt{flex:1 1 auto;min-width:0;font-size:16px;font-weight:600;line-height:1.5}
+.nsrc{flex:0 0 auto;margin-inline-start:auto;font-size:13.5px;color:var(--muted);line-height:1.5}
 .goalbtn{display:block;width:100%;text-align:right;background:none;border:0;padding:0;margin:0;
   font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .goaledit{margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
@@ -282,11 +286,21 @@ const DHIKR = {
     note:'١٠٠ الصبح · ١٠٠ بالليل — بالصيغة الإبراهيمية'}
 };
 
-/* مستويات الاستغفار — الأدلة: مسلم ٢٧٠٢ (صحيح) · أبو هريرة (موقوف منقطع، واللفظ الثابت «تسبيح») · محمد حجازي (برنامج دعوي) */
+/* مستويات الاستغفار — الأدلة: مسلم ٢٧٠٢ (صحيح) · أبو هريرة (موقوف، إسناده صحيح عند ابن سعد وابن أبي شيبة والبيهقي، واللفظ الثابت «تسبيح»؛ ولفظ الاستغفار وهم في طريق أبي نعيم) · محمد حجازي (برنامج دعوي) */
 const IST_TIERS = [
   {n:100,   name:'المستوى القليل',             src:'حديث مسلم ٢٧٠٢ — «إني لأستغفر الله في اليوم مائة مرة» — صحيح'},
-  {n:12000, name:'المستوى المتوسط · أبو هريرة', src:'أبو هريرة — اللفظ الثابت «تسبيح» مش «استغفار»، والإسناد منقطع'},
+  {n:12000, name:'المستوى المتوسط · أبو هريرة', src:'الأثر رواه ابن سعد وابن أبي شيبة والبيهقي بإسناد صحيح، واللفظ الصحيح «تسبيح» مش «استغفار»؛ ولفظ الاستغفار وهم في طريق أبي نعيم'},
   {n:30000, name:'عالي الهمة · محمد حجازي',     src:'محمد حجازي — برنامج دعوي على يوتيوب، مش حديث ولا سنة'}
+];
+
+/* الأعداد الثابتة في السنة — كل بند بعدده ولفظه زي ما جه في السنة، ومصدره جنبه */
+const IST_COUNTS = [
+  {t:'أكثر من ٧٠ مرة في اليوم', s:'البخاري ٦٣٠٧'},
+  {t:'١٠٠ مرة في اليوم', s:'مسلم ٢٧٠٢ — عن الأغر المزني'},
+  {t:'١٠٠ مرة في المجلس الواحد: «رب اغفر لي وتب علي»', s:'أبو داود ١٥١٦ — صحيح'},
+  {t:'٣ مرات بعد الصلاة', s:'مسلم ٥٩١'},
+  {t:'سيد الاستغفار مرة صباحًا ومرة مساءً (من غير عدد)', s:'البخاري ٦٣٠٦'},
+  {t:'«أستغفر الله العظيم الذي لا إله إلا هو الحي القيوم وأتوبه» مرة', s:'أبو داود ١٥١٧'}
 ];
 
 /* ---------- ٣) أدوات ---------- */
@@ -1369,6 +1383,16 @@ function renderDhikr(){
       cT.append(row);
     });
     v.append(cT);
+
+    /* الأعداد الثابتة في السنة — تحت المستويات */
+    const cN = el('div','card');
+    cN.append(el('div','mid','الأعداد الثابتة في السنة'));
+    IST_COUNTS.forEach(c=>{
+      const row = el('div','nrow');
+      row.innerHTML = '<div class="ntxt">'+c.t+'</div><div class="nsrc">'+c.s+'</div>';
+      cN.append(row);
+    });
+    v.append(cN);
   }
 
   const isDone = (rec)=> (rec.m||0)>=goal.m && (rec.e||0)>=goal.e;
