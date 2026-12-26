@@ -85,6 +85,14 @@ button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:n
 .state.done{background:var(--green3);color:var(--green2)}
 .state.miss{background:var(--red2);color:var(--red)}
 .state.open{background:var(--gold2);color:#8a6f12}
+.lvl{margin-top:10px;padding:11px 12px;border:2px solid var(--line2);border-radius:14px}
+.lvl.done{border-color:var(--green2);background:var(--green3)}
+.lhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lname{font-weight:700;font-size:17px}
+.lnum{font-weight:800;font-size:19px;color:var(--green);white-space:nowrap}
+.lnum i{font-style:normal;font-size:13.5px;font-weight:700;background:var(--green2);color:#fff;border-radius:999px;padding:3px 9px;margin-inline-start:6px}
+.lsrc{margin-top:6px;font-size:13.5px;line-height:1.55;color:var(--muted)}
+.lvl .bar{margin:7px 0 0}
 .goalbtn{display:block;width:100%;text-align:right;background:none;border:0;padding:0;margin:0;
   font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .goaledit{margin-top:14px;border-top:1px solid var(--line2);padding-top:12px}
@@ -273,6 +281,13 @@ const DHIKR = {
   salat: {title:'الصلاة على النبي', morning:100, evening:100,
     note:'١٠٠ الصبح · ١٠٠ بالليل — بالصيغة الإبراهيمية'}
 };
+
+/* مستويات الاستغفار — الأدلة: مسلم ٢٧٠٢ (صحيح) · أبو هريرة (موقوف منقطع، واللفظ الثابت «تسبيح») · محمد حجازي (برنامج دعوي) */
+const IST_TIERS = [
+  {n:100,   name:'المستوى القليل',             src:'حديث مسلم ٢٧٠٢ — «إني لأستغفر الله في اليوم مائة مرة» — صحيح'},
+  {n:12000, name:'المستوى المتوسط · أبو هريرة', src:'أبو هريرة — اللفظ الثابت «تسبيح» مش «استغفار»، والإسناد منقطع'},
+  {n:30000, name:'عالي الهمة · محمد حجازي',     src:'محمد حجازي — برنامج دعوي على يوتيوب، مش حديث ولا سنة'}
+];
 
 /* ---------- ٣) أدوات ---------- */
 const AR_D = '٠١٢٣٤٥٦٧٨٩';
@@ -1304,19 +1319,19 @@ function renderDhikr(){
     ['m','e'].forEach(part=>{
       const label = part==='m'?'الصبح':'بالليل';
       const target = part==='m'? goal.m : goal.e;
-      const val = Math.min(rec[part]||0, target);
+      const val = rec[part]||0;
       const done = val>=target;
       const box = el('div');
       box.style.marginTop='12px';
-      box.innerHTML = '<div class="between"><span class="mid">'+label+(done?' <span class="state done">✓ خلّصت</span>':'')+'</span><span class="muted">'+ar(val)+' من '+ar(target)+'</span></div>'+
-        '<div class="bar slim"><i style="width:'+Math.round(val/target*100)+'%"></i></div>';
+      box.innerHTML = '<div class="between"><span class="mid">'+label+(done?' <span class="state done">✓ خلّصت</span>':'')+'</span><span class="muted">'+ar(val)+(val>target?' (هدف '+ar(target)+')':' من '+ar(target))+'</span></div>'+
+        '<div class="bar slim"><i style="width:'+Math.min(100,Math.round(val/target*100))+'%"></i></div>';
       const row = el('div','two');
       row.style.marginTop='8px';
-      [1,10,100].forEach(step=>{
+      [1,10,100,1000].forEach(step=>{
         const b = el('button','btn ghost','+'+ar(step));
         b.onclick = ()=>{
           const cur = DB.dhikr[k][DTAB][me.id] || {m:0,e:0};
-          cur[part] = Math.min((cur[part]||0)+step, target);
+          cur[part] = (cur[part]||0)+step;
           DB.dhikr[k][DTAB][me.id] = cur;
           saveDB(); renderDhikr();
           if(SERVER) serverDhikr(k, DTAB, me.id, cur);
@@ -1333,6 +1348,28 @@ function renderDhikr(){
     c1.append(b);
   }
   v.append(c1);
+
+  /* مستويات الاستغفار — تحت العدّاد */
+  if(DTAB==='istighfar'){
+    const cT = el('div','card');
+    const drec = me ? (DB.dhikr[k][DTAB][me.id]||{}) : {};
+    const tot = (drec.m||0)+(drec.e||0);
+    cT.append(el('div','between',
+      '<span class="mid">مستويات الاستغفار</span>'+
+      '<span class="muted">'+(me? 'النهاردة '+ar(tot) : 'اختار اسمك')+'</span>'));
+    cT.append(el('div','muted','المستوى بيتحسب من مجموع الصبح + بالليل لنفس اليوم.'));
+    IST_TIERS.forEach(t=>{
+      const ok = !!me && tot>=t.n;
+      const w = me ? Math.max(0, Math.min(100, Math.round(tot/t.n*100))) : 0;
+      const row = el('div','lvl'+(ok?' done':''));
+      row.innerHTML = '<div class="lhead"><span class="lname">'+t.name+'</span>'+
+        '<span class="lnum">'+ar(t.n)+(ok?' <i>✓ تم</i>':'')+'</span></div>'+
+        '<div class="bar slim"><i style="width:'+w+'%"></i></div>'+
+        '<div class="lsrc">'+t.src+'</div>';
+      cT.append(row);
+    });
+    v.append(cT);
+  }
 
   const isDone = (rec)=> (rec.m||0)>=goal.m && (rec.e||0)>=goal.e;
   const doneCount = MEMBERS.filter(m=> isDone(DB.dhikr[k][DTAB][m.id]||{}) ).length;
