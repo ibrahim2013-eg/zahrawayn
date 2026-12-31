@@ -456,7 +456,8 @@ function examFor(weekEndingThu){
   return DB.exams[k] ? DB.exams[k] : {from:1, to, results:{}};
 }
 function examOpenAt(weekEndingThu){
-  const d = addDays(weekEndingThu, 1);      // الجمعة
+  /* الاختبار بيفتح من صبيحة يوم الخميس نفسه، مش بعديه */
+  const d = new Date(weekEndingThu.getTime());
   d.setHours(0,0,0,0);
   return d;
 }
@@ -969,7 +970,7 @@ function renderExam(){
   v.append(c0);
 
   const c1 = el('div','card');
-  const when = isOpenNow ? 'متاح دلوقتي' : 'بينزل '+WD[openAt.getDay()]+' '+ar(openAt.getDate())+' '+MO[openAt.getMonth()]+' بعد ١٢ بالليل';
+  const when = isOpenNow ? 'متاح دلوقتي' : 'بينزل '+WD[openAt.getDay()]+' '+ar(openAt.getDate())+' '+MO[openAt.getMonth()]+' الصبح';
   c1.innerHTML =
     '<span class="chip">امتحان الأسبوع</span>'+
     '<div class="big">الآيات من '+ar(1)+' إلى '+ar(thisExam.to)+'</div>'+
